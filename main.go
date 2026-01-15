@@ -115,6 +115,11 @@ func handleClearMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleWebUI(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+
 	tmpl := `
 <!DOCTYPE html>
 <html lang="en">
@@ -257,6 +262,46 @@ func handleWebUI(w http.ResponseWriter, r *http.Request) {
             white-space: pre-wrap;
             word-break: break-all;
         }
+        .sms-preview {
+            margin-top: 15px;
+            background: #ffffff;
+            border: 2px solid #667eea;
+            border-radius: 12px;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+        .sms-preview-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 15px;
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .sms-preview-body {
+            padding: 20px 15px;
+        }
+        .sms-sender {
+            font-size: 15px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .sms-text {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #333;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
         .empty {
             text-align: center;
             padding: 60px 20px;
@@ -318,6 +363,23 @@ func handleWebUI(w http.ResponseWriter, r *http.Request) {
                                 ${msg.message || 'No message content'}
                             </div>
                             <div class="message-id">ID: ${msg.id}</div>
+                            
+                            ${msg.formData && msg.formData.sc && msg.message ? ` + "`" + `
+                                <div class="sms-preview">
+                                    <div class="sms-preview-header">
+                                        💬 SMS Preview
+                                    </div>
+                                    <div class="sms-preview-body">
+                                        <div class="sms-sender">
+                                            📱 ${msg.formData.sc || 'Unknown Sender'}
+                                        </div>
+                                        <div class="sms-text">
+                                            ${msg.message}
+                                        </div>
+                                    </div>
+                                </div>
+                            ` + "`" + ` : ''}
+                            
                             ${msg.formData ? ` + "`" + `
                                 <div class="form-data">
                                     <div class="form-data-title">📋 Form Data:</div>
@@ -353,17 +415,25 @@ func handleWebUI(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	http.HandleFunc("/", handleWebUI)
-	http.HandleFunc("/api/send", handleSendOTP) // Endpoint untuk menerima SMS
-	http.HandleFunc("/api/messages", handleGetMessages)
-	http.HandleFunc("/api/clear", handleClearMessages)
+	mux := http.NewServeMux()
 
-	port := ":9191"
-	log.Printf("🚀 Mock SMS Server started on http://localhost%s", port)
+	mux.HandleFunc("/", handleWebUI)
+	mux.HandleFunc("/api/send", handleSendOTP)
+	mux.HandleFunc("/api/messages", handleGetMessages)
+	mux.HandleFunc("/api/clear", handleClearMessages)
+
+	port := ":8080"
+	log.Printf("🚀 Mock SMS Server starting...")
 	log.Printf("📱 OTP Endpoint: http://localhost%s/api/send", port)
 	log.Printf("🌐 Web UI: http://localhost%s", port)
+	log.Printf("✅ Server started on http://localhost%s", port)
 
-	if err := http.ListenAndServe(port, nil); err != nil {
-		log.Fatal(err)
+	server := &http.Server{
+		Addr:    port,
+		Handler: mux,
+	}
+
+	if err := server.ListenAndServe(); err != nil {
+		log.Fatal("❌ Server failed to start:", err)
 	}
 }
