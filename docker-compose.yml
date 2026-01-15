@@ -1,0 +1,11 @@
+version: '3.8'
+
+services:
+  mock-sms-server:
+    build: .
+    ports:
+      - "9191:8080"
+    container_name: mock-sms-server
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Jakarta
